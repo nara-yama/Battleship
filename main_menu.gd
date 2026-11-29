@@ -132,12 +132,11 @@ func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
 
 
 func _on_play_pressed() -> void:
-	message_dialog.dialog_text = "The fleet is getting ready. Your game screen can go here next!"
-	message_dialog.popup_centered()
+	get_tree().change_scene_to_file("res://game.tscn")
 
 
 func _on_how_to_play_pressed() -> void:
-	message_dialog.dialog_text = "Place your ships on the grid, then take turns calling coordinates. Find and sink every ship in the opposing fleet to win."
+	message_dialog.dialog_text = "Drag each ship from the list onto your grid. Use Rotate to switch its direction. When your fleet is ready, start the battle and take turns firing at the computer's grid."
 	message_dialog.popup_centered()
 
 

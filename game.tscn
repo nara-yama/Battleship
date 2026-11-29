@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://b4qm03ojp6fl5"]
+
+[ext_resource type="Script" uid="uid://dnf1xltct8nny" path="res://game.gd" id="1_game"]
+[ext_resource type="Texture2D" uid="uid://4wrpab3elc8k" path="res://assets/ships/carrier.png" id="2_e2o6t"]
+
+[node name="Game" type="Control" unique_id=28106691]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_game")
+ship_textures = Array[Texture2D]([ExtResource("2_e2o6t")])
