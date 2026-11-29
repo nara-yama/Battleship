@@ -80,6 +80,10 @@ func _build_menu() -> void:
 	how_to.pressed.connect(_on_how_to_play_pressed)
 	buttons.add_child(how_to)
 
+	var credits := _make_button("CREDITS")
+	credits.pressed.connect(_on_credits_pressed)
+	buttons.add_child(credits)
+
 	var quit := _make_button("QUIT")
 	quit.pressed.connect(_on_quit_pressed)
 	buttons.add_child(quit)
@@ -134,6 +138,11 @@ func _on_play_pressed() -> void:
 
 func _on_how_to_play_pressed() -> void:
 	message_dialog.dialog_text = "Place your ships on the grid, then take turns calling coordinates. Find and sink every ship in the opposing fleet to win."
+	message_dialog.popup_centered()
+
+
+func _on_credits_pressed() -> void:
+	message_dialog.dialog_text = "TEAM: Tim Mawar 1998\n\nMEMBERS\nRazy De Averroes\nRayhan Raza Khayr Raashid\nZienard Rafif Naryama\nDaffa Nur Ra’uf"
 	message_dialog.popup_centered()
 
 
