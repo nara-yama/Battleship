@@ -1,3 +1,4 @@
+@tool
 extends Control
 
 const NAVY := Color("071b2b")
@@ -12,7 +13,8 @@ var message_dialog: AcceptDialog
 
 func _ready() -> void:
 	_build_menu()
-	$Menu/Buttons/Play.grab_focus()
+	if not Engine.is_editor_hint():
+		$Menu/Buttons/Play.grab_focus()
 
 
 func _draw() -> void:
@@ -132,18 +134,26 @@ func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
 
 
 func _on_play_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	get_tree().change_scene_to_file("res://game.tscn")
 
 
 func _on_how_to_play_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	message_dialog.dialog_text = "Drag each ship from the list onto your grid. Use Rotate to switch its direction. When your fleet is ready, start the battle and take turns firing at the computer's grid."
 	message_dialog.popup_centered()
 
 
 func _on_credits_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	message_dialog.dialog_text = "TEAM: Tim Mawar 1998\n\nMEMBERS\nRazy De Averroes\nRayhan Raza Khayr Raashid\nZienard Rafif Naryama\nDaffa Nur Ra’uf"
 	message_dialog.popup_centered()
 
 
 func _on_quit_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	get_tree().quit()

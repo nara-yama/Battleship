@@ -1,3 +1,4 @@
+@tool
 extends Control
 
 const NAVY := Color("071b2b")
@@ -42,6 +43,19 @@ var override_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		player_board = _make_board(-1)
+		for ship_id in range(SHIP_LENGTHS.size()):
+			ship_anchors.append(Vector2i(0, ship_id * 2))
+			ship_horizontal[ship_id] = true
+			placed_ships[ship_id] = true
+			for offset in range(SHIP_LENGTHS[ship_id]):
+				player_board[ship_id * 2][offset] = ship_id
+		_build_placement_screen()
+		_create_ship_art()
+		call_deferred("_sync_ship_controls")
+		call_deferred("_refresh_ship_art")
+		return
 	randomize()
 	player_board = _make_board(-1)
 	enemy_board = _make_board(-1)
@@ -58,17 +72,17 @@ func _ready() -> void:
 	call_deferred("_refresh_ship_art")
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and not ship_art.is_empty():
+		call_deferred("_refresh_ship_art")
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), NAVY)
 	for x in range(0, int(size.x) + 1, 48):
 		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(0.35, 0.72, 0.78, 0.045), 1.0)
 	for y in range(0, int(size.y) + 1, 48):
 		draw_line(Vector2(0, y), Vector2(size.x, y), Color(0.35, 0.72, 0.78, 0.045), 1.0)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and not ship_art.is_empty():
-		call_deferred("_refresh_ship_art")
 
 
 func _make_board(value: Variant) -> Array:
@@ -164,8 +178,16 @@ func _make_placement_tools() -> VBoxContainer:
 	for ship_id in range(SHIP_LENGTHS.size()):
 		var ship_row := HBoxContainer.new()
 		ship_row.add_theme_constant_override("separation", 6)
-		var token := preload("res://ship_token.gd").new() as Button
-		token.call("configure", ship_id, SHIP_NAMES[ship_id], SHIP_LENGTHS[ship_id], _ship_texture(ship_id))
+		var token: Button
+		if Engine.is_editor_hint():
+			token = Button.new()
+			token.text = "%s   (%d cells)" % [SHIP_NAMES[ship_id], SHIP_LENGTHS[ship_id]]
+			token.custom_minimum_size = Vector2(220, 46)
+			token.icon = _ship_texture(ship_id)
+			token.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		else:
+			token = preload("res://ship_token.gd").new() as Button
+			token.call("configure", ship_id, SHIP_NAMES[ship_id], SHIP_LENGTHS[ship_id], _ship_texture(ship_id))
 		token.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		token.icon = _ship_texture(ship_id)
 		token.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -238,9 +260,12 @@ func _make_grid_panel(heading: String, hint: String, is_player: bool, allow_drop
 		for column in range(BOARD_SIZE):
 			var button: Button
 			if allow_drop:
-				button = preload("res://board_cell.gd").new() as Button
-				button.call("configure", column, row, -1, true, false, Vector2i.ZERO)
-				button.connect("ship_drop_requested", _on_ship_dropped)
+				if Engine.is_editor_hint():
+					button = Button.new()
+				else:
+					button = preload("res://board_cell.gd").new() as Button
+					button.call("configure", column, row, -1, true, false, Vector2i.ZERO)
+					button.connect("ship_drop_requested", _on_ship_dropped)
 			else:
 				button = Button.new()
 				if not is_player:
@@ -253,7 +278,7 @@ func _make_grid_panel(heading: String, hint: String, is_player: bool, allow_drop
 			button.add_theme_stylebox_override("normal", _cell_style(CELL))
 			button.add_theme_stylebox_override("hover", _cell_style(CELL_HOVER))
 			button.add_theme_stylebox_override("pressed", _cell_style(Color("1d5665")))
-			if not allow_drop and is_player and player_board[row][column] != -1:
+			if is_player and player_board[row][column] != -1:
 				var ship_id: int = player_board[row][column]
 				button.text = " " if _ship_texture(ship_id) != null else "■"
 				button.add_theme_color_override("font_color", AQUA)
@@ -525,6 +550,8 @@ func _all_ships_placed() -> bool:
 
 
 func _on_rotate_ship_pressed(ship_id: int) -> void:
+	if Engine.is_editor_hint():
+		return
 	_request_ship_position(ship_id, ship_anchors[ship_id], not ship_horizontal[ship_id])
 
 
@@ -546,6 +573,8 @@ func _cancel_placement_override() -> void:
 
 
 func _on_reset_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	player_board = _make_board(-1)
 	placed_ships = [false, false, false, false, false]
 	ship_horizontal = [true, true, true, true, true]
@@ -556,6 +585,8 @@ func _on_reset_pressed() -> void:
 
 
 func _on_start_battle_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	if _all_ships_placed():
 		_build_battle_screen()
 
@@ -634,6 +665,8 @@ func _on_play_again_pressed() -> void:
 
 
 func _on_menu_pressed() -> void:
+	if Engine.is_editor_hint():
+		return
 	get_tree().change_scene_to_file("res://main_menu.tscn")
 
 

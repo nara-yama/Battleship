@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://10qffs38sbpp" path="res://main_menu.gd" id="1_menu"]
 
 [node name="MainMenu" type="Control" unique_id=562211676]
+custom_minimum_size = Vector2(1280, 720)
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
