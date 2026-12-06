@@ -12,6 +12,11 @@ const HIT := Color("ff806f")
 const BOARD_SIZE := 10
 const SHIP_LENGTHS := [5, 4, 3, 3, 2]
 const SHIP_NAMES := ["Carrier", "Battleship", "Cruiser", "Submarine", "Destroyer"]
+const CLICK_AUDIO := preload("res://assets/audio/click.wav")
+const BUTTON_AUDIO := preload("res://assets/audio/button.mp3")
+const INVALID_AUDIO := preload("res://assets/audio/invalid.wav")
+const WIN_AUDIO := preload("res://assets/audio/win.wav")
+const LOSE_AUDIO := preload("res://assets/audio/lose.wav")
 
 # Optional horizontal sprites, ordered to match SHIP_NAMES. Drag/drop controls remain underneath the artwork.
 @export_category("Ship Artwork")
@@ -29,6 +34,8 @@ var ship_anchors: Array[Vector2i] = []
 var ship_tokens: Array = []
 var rotate_buttons: Array = []
 var ship_art: Array[TextureRect] = []
+var trimmed_ship_textures: Array[Texture2D] = []
+var vertical_ship_textures: Array[Texture2D] = []
 var pending_placement: Dictionary = {}
 var player_hits := 0
 var enemy_hits := 0
@@ -40,9 +47,11 @@ var player_score_label: Label
 var enemy_score_label: Label
 var result_dialog: AcceptDialog
 var override_dialog: ConfirmationDialog
+var audio_players: Dictionary = {}
 
 
 func _ready() -> void:
+	_prepare_ship_textures()
 	if Engine.is_editor_hint():
 		player_board = _make_board(-1)
 		for ship_id in range(SHIP_LENGTHS.size()):
@@ -54,8 +63,9 @@ func _ready() -> void:
 		_build_placement_screen()
 		_create_ship_art()
 		call_deferred("_sync_ship_controls")
-		call_deferred("_refresh_ship_art")
+		_refresh_ship_art_after_layout()
 		return
+	_setup_audio_players()
 	randomize()
 	player_board = _make_board(-1)
 	enemy_board = _make_board(-1)
@@ -69,12 +79,12 @@ func _ready() -> void:
 	_build_placement_screen()
 	_setup_override_dialog()
 	_create_ship_art()
-	call_deferred("_refresh_ship_art")
+	_refresh_ship_art_after_layout()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and not ship_art.is_empty():
-		call_deferred("_refresh_ship_art")
+		_refresh_ship_art_after_layout()
 
 
 func _draw() -> void:
@@ -226,6 +236,8 @@ func _setup_override_dialog() -> void:
 	override_dialog.confirmed.connect(_confirm_placement_override)
 	override_dialog.canceled.connect(_cancel_placement_override)
 	add_child(override_dialog)
+	override_dialog.get_ok_button().pressed.connect(_play_button)
+	override_dialog.get_cancel_button().pressed.connect(_play_button)
 
 
 func _make_grid_panel(heading: String, hint: String, is_player: bool, allow_drop: bool) -> VBoxContainer:
@@ -325,12 +337,13 @@ func _build_battle_screen() -> void:
 	footer_row.add_child(enemy_score_label)
 	add_child(main_layout)
 	_update_scores()
-	call_deferred("_refresh_ship_art")
+	_refresh_ship_art_after_layout()
 	result_dialog = AcceptDialog.new()
 	result_dialog.title = "BATTLE COMPLETE"
 	result_dialog.ok_button_text = "PLAY AGAIN"
 	result_dialog.confirmed.connect(_on_play_again_pressed)
 	add_child(result_dialog)
+	result_dialog.get_ok_button().pressed.connect(_play_button)
 
 
 func _make_button(label_text: String, primary: bool) -> Button:
@@ -343,7 +356,34 @@ func _make_button(label_text: String, primary: bool) -> Button:
 	button.add_theme_color_override("font_hover_color", AQUA)
 	button.add_theme_stylebox_override("normal", _button_style(AQUA if primary else PANEL))
 	button.add_theme_stylebox_override("hover", _button_style(Color("16415a")))
+	button.pressed.connect(_play_button)
 	return button
+
+
+func _setup_audio_players() -> void:
+	var streams := {
+		"place": CLICK_AUDIO,
+		"button": BUTTON_AUDIO,
+		"invalid": INVALID_AUDIO,
+		"win": WIN_AUDIO,
+		"lose": LOSE_AUDIO,
+	}
+	for cue in streams:
+		var player := AudioStreamPlayer.new()
+		player.name = "%sAudio" % cue.capitalize()
+		player.stream = streams[cue]
+		add_child(player)
+		audio_players[cue] = player
+
+
+func _play_audio(cue: String) -> void:
+	var player := audio_players.get(cue) as AudioStreamPlayer
+	if is_instance_valid(player):
+		player.play()
+
+
+func _play_button() -> void:
+	_play_audio("button")
 
 
 func _make_label(text_value: String, font_size: int, color: Color) -> Label:
@@ -376,10 +416,28 @@ func _cell_style(fill: Color) -> StyleBoxFlat:
 	return style
 
 
-func _ship_texture(ship_id: int) -> Texture2D:
-	if ship_id >= 0 and ship_id < ship_textures.size():
-		return ship_textures[ship_id]
+func _ship_texture(ship_id: int, horizontal := true) -> Texture2D:
+	if ship_id >= 0 and ship_id < trimmed_ship_textures.size():
+		return trimmed_ship_textures[ship_id] if horizontal else vertical_ship_textures[ship_id]
 	return null
+
+
+func _prepare_ship_textures() -> void:
+	trimmed_ship_textures.clear()
+	vertical_ship_textures.clear()
+	for texture in ship_textures:
+		if texture == null:
+			trimmed_ship_textures.append(null)
+			vertical_ship_textures.append(null)
+			continue
+		var image := texture.get_image()
+		var used_rect := image.get_used_rect()
+		if used_rect.size.x > 0 and used_rect.size.y > 0:
+			image = image.get_region(used_rect)
+		trimmed_ship_textures.append(ImageTexture.create_from_image(image))
+		var vertical_image := image.duplicate()
+		vertical_image.rotate_90(CLOCKWISE)
+		vertical_ship_textures.append(ImageTexture.create_from_image(vertical_image))
 
 
 func _create_ship_art() -> void:
@@ -388,7 +446,7 @@ func _create_ship_art() -> void:
 		art.name = "ShipArt%d" % ship_id
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_SCALE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.visible = false
 		art.z_index = 10
 		add_child(art)
@@ -400,7 +458,8 @@ func _refresh_ship_art() -> void:
 		return
 	for ship_id in range(SHIP_LENGTHS.size()):
 		var art := ship_art[ship_id]
-		var ship_texture := _ship_texture(ship_id)
+		var horizontal: bool = ship_horizontal[ship_id]
+		var ship_texture := _ship_texture(ship_id, horizontal)
 		art.texture = ship_texture
 		art.visible = ship_texture != null and placed_ships[ship_id]
 		if not art.visible:
@@ -408,19 +467,18 @@ func _refresh_ship_art() -> void:
 		var anchor: Vector2i = ship_anchors[ship_id]
 		var cell_rect: Rect2 = player_buttons[anchor.y][anchor.x].get_global_rect()
 		var span: float = cell_rect.size.x * SHIP_LENGTHS[ship_id] + 3.0 * (SHIP_LENGTHS[ship_id] - 1)
-		if ship_horizontal[ship_id]:
-			art.size = Vector2(span, cell_rect.size.y)
-			art.pivot_offset = art.size / 2.0
-			art.rotation_degrees = 0
-			art.global_position = cell_rect.position
-		else:
-			art.size = Vector2(span, cell_rect.size.x)
-			art.pivot_offset = art.size / 2.0
-			var center: Vector2 = cell_rect.position + Vector2(cell_rect.size.x / 2.0, span / 2.0)
-			art.global_position = center - art.size / 2.0
-			art.rotation_degrees = 90
+		art.rotation_degrees = 0
+		art.pivot_offset = Vector2.ZERO
+		art.global_position = cell_rect.position
+		art.size = Vector2(span, cell_rect.size.y) if horizontal else Vector2(cell_rect.size.x, span)
 		if art.get_parent() == self:
 			move_child(art, get_child_count() - 1)
+
+
+func _refresh_ship_art_after_layout() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_refresh_ship_art()
 
 
 func _panel_style() -> StyleBoxFlat:
@@ -446,21 +504,25 @@ func _on_ship_dropped(column: int, row: int, ship_data: Dictionary) -> void:
 	_request_ship_position(ship_id, anchor, horizontal)
 
 
-func _request_ship_position(ship_id: int, anchor: Vector2i, horizontal: bool) -> void:
+func _request_ship_position(ship_id: int, anchor: Vector2i, horizontal: bool, is_rotation := false) -> void:
 	var cells := _ship_cells(ship_id, anchor, horizontal)
 	if cells.is_empty():
 		_set_placement_status("That ship would extend past the board edge.")
+		if is_rotation:
+			_play_audio("invalid")
 		return
 	var overlaps := _find_overlaps(ship_id, cells)
 	if not overlaps.is_empty():
-		pending_placement = {"ship_id": ship_id, "anchor": anchor, "horizontal": horizontal, "overlaps": overlaps}
+		if is_rotation:
+			_play_audio("invalid")
+		pending_placement = {"ship_id": ship_id, "anchor": anchor, "horizontal": horizontal, "overlaps": overlaps, "play_place_sound": not is_rotation}
 		var names := PackedStringArray()
 		for overlapped_id in overlaps:
 			names.append(SHIP_NAMES[overlapped_id])
 		override_dialog.dialog_text = "This will send %s back to the ship list. Override their placement?" % ", ".join(names)
 		override_dialog.popup_centered()
 		return
-	_apply_ship_position(ship_id, anchor, horizontal, [])
+	_apply_ship_position(ship_id, anchor, horizontal, [], not is_rotation)
 
 
 func _ship_cells(ship_id: int, anchor: Vector2i, horizontal: bool) -> Array[Vector2i]:
@@ -482,7 +544,9 @@ func _find_overlaps(ship_id: int, cells: Array[Vector2i]) -> Array[int]:
 	return overlaps
 
 
-func _apply_ship_position(ship_id: int, anchor: Vector2i, horizontal: bool, overlaps: Array) -> void:
+func _apply_ship_position(ship_id: int, anchor: Vector2i, horizontal: bool, overlaps: Array, play_place_sound := true) -> void:
+	if play_place_sound:
+		_play_audio("place")
 	_clear_ship_from_board(ship_id)
 	for other_id in overlaps:
 		_clear_ship_from_board(other_id)
@@ -496,7 +560,7 @@ func _apply_ship_position(ship_id: int, anchor: Vector2i, horizontal: bool, over
 	ship_anchors[ship_id] = anchor
 	ship_horizontal[ship_id] = horizontal
 	_refresh_placement_board()
-	call_deferred("_refresh_ship_art")
+	_refresh_ship_art_after_layout()
 	_sync_ship_controls()
 	_set_placement_status("Placed %s. %s" % [SHIP_NAMES[ship_id], "Fleet ready!" if _all_ships_placed() else "You can drag placed ships to move them."])
 	var start := main_layout.find_child("StartBattle", true, false) as Button
@@ -527,7 +591,7 @@ func _refresh_placement_board() -> void:
 				cell.add_theme_color_override("font_color", AQUA)
 				cell.add_theme_stylebox_override("normal", _cell_style(Color("1c5260")))
 				cell.add_theme_stylebox_override("hover", _cell_style(Color("1c5260")))
-				cell.call("configure", column, row, ship_id, ship_horizontal[ship_id], true, ship_anchors[ship_id], SHIP_LENGTHS[ship_id], _ship_texture(ship_id))
+				cell.call("configure", column, row, ship_id, ship_horizontal[ship_id], true, ship_anchors[ship_id], SHIP_LENGTHS[ship_id], _ship_texture(ship_id, ship_horizontal[ship_id]))
 
 
 func _sync_ship_controls() -> void:
@@ -552,7 +616,7 @@ func _all_ships_placed() -> bool:
 func _on_rotate_ship_pressed(ship_id: int) -> void:
 	if Engine.is_editor_hint():
 		return
-	_request_ship_position(ship_id, ship_anchors[ship_id], not ship_horizontal[ship_id])
+	_request_ship_position(ship_id, ship_anchors[ship_id], not ship_horizontal[ship_id], true)
 
 
 func _confirm_placement_override() -> void:
@@ -562,7 +626,8 @@ func _confirm_placement_override() -> void:
 		pending_placement["ship_id"],
 		pending_placement["anchor"],
 		pending_placement["horizontal"],
-		pending_placement["overlaps"]
+		pending_placement["overlaps"],
+		pending_placement.get("play_place_sound", true)
 	)
 	pending_placement.clear()
 
@@ -582,6 +647,7 @@ func _on_reset_pressed() -> void:
 	remove_child(main_layout)
 	main_layout.queue_free()
 	_build_placement_screen()
+	_refresh_ship_art_after_layout()
 
 
 func _on_start_battle_pressed() -> void:
@@ -598,6 +664,7 @@ func _on_enemy_cell_pressed(column: int, row: int) -> void:
 	var button: Button = enemy_buttons[row][column]
 	button.disabled = true
 	if enemy_board[row][column] != -1:
+		_play_audio("place")
 		_mark_cell(button, "×", HIT)
 		player_hits += 1
 		status_label.text = "Hit at %s%d. Computer's turn…" % [_column_name(column), row + 1]
@@ -622,7 +689,9 @@ func _run_computer_turn() -> void:
 	var button: Button = player_buttons[row][column]
 	button.disabled = true
 	if player_board[row][column] != -1:
+		_play_audio("invalid")
 		_mark_cell(button, "×", HIT)
+		_show_player_hit_marker(button)
 		enemy_hits += 1
 		status_label.text = "Computer hit your ship at %s%d. Your turn." % [_column_name(column), row + 1]
 	else:
@@ -640,6 +709,21 @@ func _mark_cell(button: Button, marker: String, color: Color) -> void:
 	button.add_theme_color_override("font_disabled_color", color)
 
 
+func _show_player_hit_marker(button: Button) -> void:
+	var marker := Label.new()
+	marker.text = "×"
+	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	marker.add_theme_font_size_override("font_size", 17)
+	marker.add_theme_color_override("font_color", HIT)
+	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marker.z_index = 20
+	add_child(marker)
+	var cell_rect := button.get_global_rect()
+	marker.global_position = cell_rect.position
+	marker.size = cell_rect.size
+
+
 func _fleet_size() -> int:
 	var total := 0
 	for length in SHIP_LENGTHS:
@@ -655,6 +739,7 @@ func _update_scores() -> void:
 func _finish_game(player_won: bool) -> void:
 	game_over = true
 	computer_turn = false
+	_play_audio("win" if player_won else "lose")
 	result_dialog.dialog_text = "You sank the computer's fleet. Well played!" if player_won else "The computer sank your fleet. Try another round!"
 	status_label.text = "Victory!" if player_won else "Defeat."
 	result_dialog.popup_centered()
@@ -667,6 +752,9 @@ func _on_play_again_pressed() -> void:
 func _on_menu_pressed() -> void:
 	if Engine.is_editor_hint():
 		return
+	var button_player := audio_players.get("button") as AudioStreamPlayer
+	if is_instance_valid(button_player) and button_player.playing:
+		await button_player.finished
 	get_tree().change_scene_to_file("res://main_menu.tscn")
 
 

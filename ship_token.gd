@@ -20,7 +20,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		var image_preview := TextureRect.new()
 		image_preview.texture = ship_texture
 		image_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		image_preview.stretch_mode = TextureRect.STRETCH_SCALE
+		image_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		image_preview.size = Vector2(ship_length * 28, 28)
 		preview = image_preview
 	else:

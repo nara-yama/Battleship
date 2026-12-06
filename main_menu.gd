@@ -7,13 +7,21 @@ const PANEL_HOVER := Color("16415a")
 const AQUA := Color("65d6d0")
 const CREAM := Color("f3f0e6")
 const MUTED := Color("a7bec8")
+const BUTTON_AUDIO := preload("res://assets/audio/button.mp3")
+
+@export var menu_logo_texture: Texture2D
 
 var message_dialog: AcceptDialog
+var button_player: AudioStreamPlayer
 
 
 func _ready() -> void:
 	_build_menu()
 	if not Engine.is_editor_hint():
+		button_player = AudioStreamPlayer.new()
+		button_player.name = "ButtonAudio"
+		button_player.stream = BUTTON_AUDIO
+		add_child(button_player)
 		$Menu/Buttons/Play.grab_focus()
 
 
@@ -34,8 +42,8 @@ func _build_menu() -> void:
 	var content := VBoxContainer.new()
 	content.name = "Menu"
 	content.set_anchors_preset(Control.PRESET_CENTER)
-	content.position = Vector2(-190, -270)
-	content.size = Vector2(380, 540)
+	content.position = Vector2(-190, -320)
+	content.size = Vector2(380, 640)
 	content.add_theme_constant_override("separation", 18)
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(content)
@@ -46,6 +54,15 @@ func _build_menu() -> void:
 	emblem.add_theme_font_size_override("font_size", 25)
 	emblem.add_theme_color_override("font_color", AQUA)
 	content.add_child(emblem)
+
+	var logo_image := TextureRect.new()
+	logo_image.name = "LogoImage"
+	logo_image.texture = menu_logo_texture
+	logo_image.custom_minimum_size = Vector2(128, 128)
+	logo_image.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	logo_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	content.add_child(logo_image)
 
 	var logo := Label.new()
 	logo.text = "BATTLESHIP"
@@ -101,6 +118,7 @@ func _build_menu() -> void:
 	message_dialog.title = "BATTLESHIP"
 	message_dialog.ok_button_text = "GOT IT"
 	add_child(message_dialog)
+	message_dialog.get_ok_button().pressed.connect(_play_button)
 
 
 func _make_button(label_text: String, primary := false) -> Button:
@@ -117,7 +135,13 @@ func _make_button(label_text: String, primary := false) -> Button:
 	button.add_theme_stylebox_override("hover", _button_style(Color("8ce7df") if primary else PANEL_HOVER, AQUA))
 	button.add_theme_stylebox_override("pressed", _button_style(Color("54bdb8") if primary else Color("12364b"), AQUA))
 	button.add_theme_stylebox_override("focus", _button_style(Color(0.2, 0.6, 0.62, 0.35), CREAM))
+	button.pressed.connect(_play_button)
 	return button
+
+
+func _play_button() -> void:
+	if is_instance_valid(button_player):
+		button_player.play()
 
 
 func _button_style(fill: Color, border: Color) -> StyleBoxFlat:

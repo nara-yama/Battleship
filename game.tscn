@@ -1,15 +1,19 @@
-[gd_scene load_steps=3 format=3 uid="uid://b4qm03ojp6fl5"]
+[gd_scene format=3 uid="uid://b4qm03ojp6fl5"]
 
 [ext_resource type="Script" uid="uid://dnf1xltct8nny" path="res://game.gd" id="1_game"]
 [ext_resource type="Texture2D" uid="uid://4wrpab3elc8k" path="res://assets/ships/carrier.png" id="2_e2o6t"]
+[ext_resource type="Texture2D" uid="uid://bcnw4ajlb3gyd" path="res://assets/ships/battleship.png" id="3_7jktm"]
+[ext_resource type="Texture2D" uid="uid://b362utb2obqb5" path="res://assets/ships/destroyer.png" id="5_eow3j"]
+[ext_resource type="Texture2D" uid="uid://c0ets53kcl5tp" path="res://assets/ships/sub.png" id="5_j5wjh"]
+[ext_resource type="Texture2D" uid="uid://ccssbwyywxmgf" path="res://assets/ships/cruiser.png" id="5_ryrav"]
 
 [node name="Game" type="Control" unique_id=28106691]
-layout_mode = 3
 custom_minimum_size = Vector2(1280, 720)
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_game")
-ship_textures = Array[Texture2D]([ExtResource("2_e2o6t")])
+ship_textures = Array[Texture2D]([ExtResource("2_e2o6t"), ExtResource("3_7jktm"), ExtResource("5_ryrav"), ExtResource("5_j5wjh"), ExtResource("5_eow3j")])
